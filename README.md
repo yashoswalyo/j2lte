@@ -147,3 +147,29 @@ These files are local to that installation. Verify that set locally with
 ```sh
 (cd stock/J200GDCU2ARL1 && sha256sum -c SHA256SUMS)
 ```
+
+## Documentation site
+
+The [Documentation workflow](https://github.com/yashoswalyo/j2lte/actions/workflows/docs.yml)
+builds the guides with MkDocs and the shadcn theme. It checks pull requests
+and pushes to `main` and can also run manually. Preview locally from the
+project root with Python 3.14.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-docs.txt
+python -m mkdocs build --strict
+python -m mkdocs serve
+```
+
+Open `http://127.0.0.1:8000/j2lte/` for the preview. The build uses
+`README.md` and `nura/README.md` alongside the guides and images in `docs/`.
+The workflow uploads only the generated `site/` directory. Keep device
+backups, personal settings and release archives out of the docs directory.
+
+While Pages is disabled, the build artifact remains available on the
+workflow run. When Pages is available, choose **GitHub Actions** under
+[Settings → Pages](https://github.com/yashoswalyo/j2lte/settings/pages).
+Review site visibility before enabling it. Run the workflow on `main`
+or push a commit to deploy to `https://yashoswalyo.github.io/j2lte/`.

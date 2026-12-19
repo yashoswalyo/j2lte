@@ -1,0 +1,45 @@
+site_name: Nura on Galaxy J2 LTE
+site_description: Build, install and use the Nura Linux console port on the Samsung SM-J200G.
+site_url: https://yashoswalyo.github.io/j2lte/
+repo_url: https://github.com/yashoswalyo/j2lte
+repo_name: yashoswalyo/j2lte
+edit_uri: ""
+strict: true
+
+theme:
+  name: shadcn
+  show_stargazers: false
+  hide_source_files: true
+  accent: "oklch(65% 0.15 225)"
+
+nav:
+  - Overview: index.md
+  - Installation:
+      - Flash Nura: INSTALL.md
+      - Build the images: BUILD.md
+      - Expand storage: EXPAND.md
+  - Using the J2:
+      - Operating guide: usage.md
+      - Maintenance and troubleshooting: PORT.md
+
+hooks:
+  - mkdocs_hooks.py
+watch:
+  - README.md
+  - nura/README.md
+
+plugins:
+  - shadcn/search
+
+markdown_extensions:
+  - tables
+  - fenced_code
+  - codehilite:
+      guess_lang: false
+  - toc
+  - sane_lists
+
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn

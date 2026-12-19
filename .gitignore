@@ -34,3 +34,7 @@ nvram_net.txt
 j2-dependencies.tar
 .env
 .env.*
+
+# Local MkDocs output and preview environment
+/site/
+/.venv/
