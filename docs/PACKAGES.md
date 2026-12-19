@@ -1,6 +1,6 @@
 # Package inventory
 
-This list credits all 173 APK files in [build-inputs-v1](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1). Each link, version, architecture and license comes from the package’s own `.PKGINFO` record. Some historical project URLs may have moved. Packages used in multiple stages appear in each relevant group. The snapshot includes build tools as well as software installed on the J2.
+This list credits all 173 APK files listed in [the build-inputs-v1 manifest](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1). Each link, version, architecture and license comes from the package’s own `.PKGINFO` record. Some historical project URLs may have moved. Packages used in multiple stages appear in each relevant group. The manifest includes build tools as well as software installed on the J2.
 
 See [Credits and references](CREDITS.md) for the kernel, firmware, tools and research behind the port. The [Alpine manifest](../armv7.sha256) and [Nura manifest](../nura/repo.sha256) record the pinned package hashes. The [build guide](BUILD.md) covers the remaining inputs.
 

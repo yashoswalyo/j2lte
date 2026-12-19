@@ -8,6 +8,8 @@ available as a separate build.
 
 ## Start here
 
+**[Read the documentation](https://yashoswalyo.github.io/j2lte/)** · [Installation guide](https://yashoswalyo.github.io/j2lte/INSTALL/) · [Credits](docs/CREDITS.md)
+
 Clone the project on your Linux laptop.
 
 ```sh
@@ -15,10 +17,14 @@ git clone https://github.com/yashoswalyo/j2lte.git
 cd j2lte
 ```
 
-The [pinned dependency archive](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1)
-preserves the package versions and signed indexes used for this build.
-See [download and verification](docs/BUILD.md#restore-the-pinned-dependencies).
-You still need your own phone firmware, Wi-Fi settings and access keys.
+Build your own images using the [build guide](docs/BUILD.md).
+The [dependency manifest](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1)
+lists the upstream URLs and checksums for the 179 build inputs. The build
+downloads BTstack from BlueKitchen's repository and checks the pinned
+revision. Review the [BTstack license](docs/CREDITS.md#package-credits-and-licenses)
+before building or distributing the Bluetooth integration.
+Supply your own Samsung firmware and Wi-Fi settings. The builder creates
+new SSH keys for a fresh workspace.
 
 **[Flash Nura on a stock SM-J200G](docs/INSTALL.md)** walks through
 the model check, stock firmware, Download Mode, RAM trial, raw backups,
@@ -169,8 +175,6 @@ Open `http://127.0.0.1:8000/j2lte/` for the preview. The build uses
 The workflow uploads only the generated `site/` directory. Keep device
 backups, personal settings and release archives out of the docs directory.
 
-While Pages is disabled, the build artifact remains available on the
-workflow run. When Pages is available, choose **GitHub Actions** under
-[Settings → Pages](https://github.com/yashoswalyo/j2lte/settings/pages).
-Review site visibility before enabling it. Run the workflow on `main`
-or push a commit to deploy to `https://yashoswalyo.github.io/j2lte/`.
+The workflow deploys successful builds from `main` to
+[GitHub Pages](https://yashoswalyo.github.io/j2lte/). Pull requests
+build the site for review without deploying it.

@@ -59,7 +59,7 @@ If ADB is down, [RNDIS](../rootfs/sbin/j2-rndis) can still provide USB networkin
 
 BusyBox respawns the process. [Dropbear options](https://manpages.debian.org/trixie/dropbear-bin/dropbear.8.en.html) keep it in the foreground with `-F`, log to stderr with `-E`, disable password logins with `-s` and select the host key with `-r`. Without `-p`, Dropbear uses port 22. A port change also requires updating the forward target and direct connection port in the laptop wrapper.
 
-The installed reference phone later had **no `-s`** in both the startup entry and running listener. Password login may therefore be available on that installation. This is a local difference from the build defaults. Verify your own settings on the phone with
+Local changes can override the build defaults. If the running listener omits `-s`, password login may be available. Verify your own settings on the phone with
 
 ```sh
 grep dropbear /etc/inittab

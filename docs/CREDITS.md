@@ -49,6 +49,6 @@ We also compared the [Droidian porting guide](https://docs.droidian.org/docs/por
 
 ## Package credits and licenses
 
-See the [package inventory](PACKAGES.md) for upstream links, versions and declared licenses of all 173 APK files in [the build snapshot](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1). The other six files are three signed repository indexes, one public signing key, the Team Win image and the BTstack source archive.
+See the [package inventory](PACKAGES.md) for upstream links, versions and declared licenses of all 173 APK files listed in [the dependency manifest](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1). The other six files are three signed repository indexes, one public signing key, the Team Win image and the BTstack source archive.
 
 Each project retains its own license. In particular, the [pinned BTstack license](https://github.com/bluekitchen/btstack/blob/51e11ce3692abfe31b4ee3d66cffdeb1ae1626f2/LICENSE) limits use and redistribution to personal, noncommercial purposes and requires notices. See `/usr/share/licenses/j2-keyboard/` on the built system. Review upstream distribution terms before sharing binaries or archives. Credits alone do not grant redistribution rights.

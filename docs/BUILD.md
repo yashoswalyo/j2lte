@@ -59,29 +59,20 @@ The loader requires a nonempty `local/wpa_supplicant.conf`. This example creates
 
 On first build, [build.py](../build.py) generates the console password and hash, an Ed25519 client key, the Dropbear host key and a pinned host entry. Store them privately. Read `local/console-password` on your laptop when first logging in. An existing `local/console-hash` takes precedence if you later edit the password file. Use `passwd` inside installed Nura to change the live password.
 
-### Restore the pinned dependencies
-
-For a fresh checkout, use the [build-inputs-v1 release](https://github.com/yashoswalyo/j2lte/releases/tag/build-inputs-v1)
-to avoid changes on package mirrors. Download both assets into `build/`
-using the GitHub website or the first command below with authenticated
-GitHub CLI access. Verify the archive against the digest in this guide
-before extracting. Use a clean cache directory.
-
-```bash
-(
-  set -eu
-  gh release download build-inputs-v1 --repo yashoswalyo/j2lte --dir build
-  echo 'a086230b530bbc1ec6ec47d93a746da06742266d83ab7e8b585c24aea3458875  build/j2-dependencies.tar' | sha256sum -c -
-  (cd build && sha256sum -c j2-dependencies.sha256)
-  tar -xf build/j2-dependencies.tar
-)
-```
-
-This archive contains 179 upstream build inputs, including the unmodified
-TWRP template. It contains no personal boot images or Samsung stock backups.
-Continue with step 4 and skip its three `curl` commands.
-
 ## 4. Prepare the pinned build dependencies
+
+The [build-inputs-v1 manifest](https://github.com/yashoswalyo/j2lte/releases/download/build-inputs-v1/build-inputs-v1.tsv)
+lists the SHA-256 digest, cache path and upstream URL for every dependency
+in the reference build. It is a text inventory. There is no public binary
+bundle or prebuilt phone image.
+
+Run the block below to download and check the three bootstrap packages.
+The [Alpine builder](../build.py) and [Nura builder](../nura/make-image.py)
+fetch the remaining inputs from upstream in step 5 and check their digests.
+This includes the [Bluetooth build](../bt/build_bt.py), which downloads
+[BTstack directly from BlueKitchen](https://github.com/bluekitchen/btstack/tree/51e11ce3692abfe31b4ee3d66cffdeb1ae1626f2)
+and builds the keyboard helper locally. Check the
+[license conditions](CREDITS.md#package-credits-and-licenses) before using it.
 
 Use the [Alpine v3.25 main archive](https://dl-cdn.alpinelinux.org/alpine/v3.25/main/) or an intact, verified snapshot. These are the exact filenames used by the builder on x86-64. Use a fresh workspace for the commands below. If you already have a verified snapshot, skip the three downloads and keep the hash checks.
 
@@ -111,7 +102,7 @@ SUMS
 
 The virt kernel runs **only in QEMU**. The phone uses the 3.10.9 kernel in the pinned [J2 LTE TWRP image](https://dl.twrp.me/j2lte/). The build extracts the kernel, device tree and adbd. You do not need to install TWRP separately.
 
-**Reproducibility limit.** [The Alpine manifest](../armv7.sha256) and [the Nura manifest](../nura/repo.sha256) pin specific packages and three signed APKINDEX archives. Mirrors change over time. A 404 or hash mismatch can block a new build even with working Internet. Recover the matching snapshot, preserving paths under `cache/` and `cache/nura/`. Never disable signature checks or substitute the latest indexes. A new release needs a reviewed manifest and fresh testing. The private working directory on the original laptop is not a public release.
+**Reproducibility limit.** [The Alpine manifest](../armv7.sha256) and [the Nura manifest](../nura/repo.sha256) pin specific packages and three signed APKINDEX archives. Mirrors change over time. A 404 or hash mismatch can block a new build even with working Internet. Recover the matching snapshot, preserving paths under `cache/` and `cache/nura/`. Never disable signature checks or substitute the latest indexes. A new release needs a reviewed manifest and fresh testing. Keep a verified local copy of the dependencies for repeat builds.
 
 ## 5. Build and test
 
@@ -159,11 +150,11 @@ For a build with your own saved bond, use `python3 tests/nura-boot.py` and `pyth
 | `j2-nura-combined-boot.img` | BOOT, p10 | Optional combined installation, enters Alpine until expanded |
 | `j2-nura-7044.img` | **Never use another phone's copy** | Private snapshot of a whole mapped volume, outside this build |
 
-The boot loaders contain your secrets. Keep the original matching build set together. Never send these files to another user. Continue with [Download Mode](INSTALL.md#4-flash-only-the-alpine-recovery).
+The boot loaders contain your secrets. The compiled keyboard helper also contains BTstack code, even though the repository only contains the integration and download steps. Keep the original matching build set together. Never send these files to another user. Continue with [Download Mode](INSTALL.md#4-flash-only-the-alpine-recovery).
 
 ## Keep an offline dependency snapshot
 
-On the **original build host**, you can preserve the pinned inputs for a later rebuild. This selects only package files, public signing material, the upstream recovery template and build dependencies from the cache. It excludes the local device keys, firmware pulls and output images. Store this archive privately. Check redistribution rights before sharing third-party materials.
+After a successful build, you can preserve the pinned inputs for a later rebuild on your own machine. This selects only package files, public signing material, the upstream recovery template and build dependencies from the cache. It excludes the local device keys, firmware pulls and output images. Store this archive privately. Check redistribution rights before sharing third-party materials.
 
 ```bash
 (
