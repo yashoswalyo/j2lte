@@ -21,6 +21,9 @@ nav:
   - Using the J2:
       - Operating guide: usage.md
       - Maintenance and troubleshooting: PORT.md
+  - Acknowledgements:
+      - Credits and references: CREDITS.md
+      - Package inventory: PACKAGES.md
 
 hooks:
   - mkdocs_hooks.py

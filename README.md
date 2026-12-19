@@ -31,6 +31,7 @@ Custom images can permanently trip Knox. Installing Nura replaces Android.
 | Reclaim USERDATA after a working small install | [Optional expansion](docs/EXPAND.md) **erases USERDATA** |
 | Use the phone, keyboard, tabs and Wi-Fi | [Operating guide](nura/README.md) |
 | Understand the port, Dropbear, DNS and troubleshooting | [History and maintenance](docs/PORT.md) |
+| Find the projects, maintainers and sources behind the port | [Credits and references](docs/CREDITS.md) · [Package inventory](docs/PACKAGES.md) |
 
 See [console controls](nura/README.md#console-controls) for touch tabs,
 the status strip and the persistent 64- and 80-column modes.
