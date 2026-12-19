@@ -1,0 +1,120 @@
+#!/bin/sh
+# Smoke-test Nura or the RAM fallback. The driver test works without a router.
+set -eu
+cd -- "$(dirname -- "$0")"
+case "${1:-}" in
+    radio)
+        ./ssh-j2 usb 'ip -4 addr show dev wlan0 &&
+            test -d /sys/class/net/wlan0/wireless &&
+            pidof wpa_supplicant >/dev/null'
+        echo "Wi-Fi interface and supplicant are running"
+        ;;
+    usb)
+        adb -s j2lte-linux shell id | grep -q '^uid=2000('
+        ./ssh-j2 usb 'test "$(id -u)" = 0 && test "$(hostname)" = "$(cat /etc/hostname 2>/dev/null || echo j2lte)" &&
+            test "$(uname -m)" = armv7l &&
+            (pidof getty >/dev/null || pidof login >/dev/null) &&
+            (pidof j2-display >/dev/null || pidof j2-console >/dev/null)'
+        echo "ADB, USB SSH and console processes are working"
+        ;;
+    nura)
+        ./ssh-j2 usb 'set -eu
+            grep -qx "NAME=\"Nura\"" /etc/os-release
+            head -1 /etc/os-release
+            if [ -b /dev/mapper/j2-root ]; then
+                grep -E "^/dev/(mapper/j2-root|dm-[0-9]+) / ext4 rw" /proc/mounts
+                test "$(blockdev --getsz /dev/mapper/j2-root)" = 14426112
+                test "$(dmsetup table j2-root)" = "0 4718592 linear $(cat /sys/class/block/mmcblk0p20/dev) 0
+4718592 9707520 linear $(cat /sys/class/block/mmcblk0p23/dev) 0"
+                test "$(stat -f -c %b /)" -gt 1700000
+            else
+                grep -E "^/dev/mmcblk0p20 / ext4 rw" /proc/mounts
+            fi
+            test "$(cat /sys/class/tty/tty0/active)" = tty1
+            pidof j2-console >/dev/null
+            pidof j2-buttons >/dev/null
+            grep -qx "N: Name=\"J2 console keys\"" /proc/bus/input/devices
+            pidof j2-touch >/dev/null
+            test -p /run/j2-touch-toggle
+            visible="36 64" hidden="56 64"
+            if [ -f /var/lib/j2-console-compact ]; then
+                visible="48 80" hidden="74 80"
+            fi
+            if pidof buffyboard >/dev/null; then
+                grep -qx "N: Name=\"buffyboard\"" /proc/bus/input/devices
+                test "$(stty size </dev/tty1)" = "$visible"
+            else
+                test "$(stty size </dev/tty1)" = "$hidden"
+            fi
+            test -s /etc/j2-bt/peer
+            test -s /etc/j2-bt/bonds.tlv
+            test -s /etc/wpa_supplicant.conf
+            test -s /etc/dropbear_host_key
+            test -s /adb_keys
+            test -x /sbin/bt-on
+            test -x /sbin/bt-off
+            apk --no-network info -e postmarketos-base postmarketos-base-openrc buffyboard
+            df -h /'
+        echo "Internal Nura, keyboard and access configuration verified"
+        ;;
+    storage)
+        ./check-j2 nura
+        ./ssh-j2 usb 'set -eu
+            test -b /dev/mapper/j2-root
+            grep -qx PARTNAME=CACHE /sys/class/block/mmcblk0p21/uevent
+            grep -q "^/dev/mmcblk0p21 /var/cache/apk ext4 rw" /proc/mounts
+            test "$(readlink -f /etc/apk/cache)" = /var/cache/apk
+            test "$(stat -c %d /var/cache/apk)" != "$(stat -c %d /)"
+            test "$(stat -c %d:%i /var/cache/apk)" = "$(stat -c %d:%i /run/j2-cache/fs/nura-apk)"
+            dmsetup table j2-root
+            df -h / /var/cache/apk'
+        echo "Combined Nura root and separate APK cache verified"
+        ;;
+    persistence)
+        ./check-j2 storage
+        ./ssh-j2 usb 'set -eu
+            test ! -e /run/j2-persist.error
+            rootfs=$(stat -c %d /)
+            for path in /etc/shadow /etc/dropbear_host_key /etc/wpa_supplicant.conf /etc/j2-bt/identity /etc/j2-bt/bonds.tlv; do
+                test -s "$path"
+                test "$(stat -Lc %d "$path")" = "$rootfs"
+                test "$(stat -Lc %u:%g:%a "$path")" = 0:0:600
+            done
+            test "$(stat -Lc %u:%g:%a /etc/j2-bt)" = 0:0:700
+            for path in /tmp /var/tmp /etc/hostname /root/.ssh/authorized_keys /adb_keys; do
+                test "$(stat -Lc %d "$path")" = "$rootfs"
+            done
+            test "$(stat -c %a /tmp)" = 1777
+            grep -q " /run tmpfs " /proc/mounts'
+        echo "Persistent settings and storage verified"
+        ;;
+    keyboard)
+        ./ssh-j2 usb 'if ! pidof j2-keyboard >/dev/null ||
+                [ "$(cat /sys/class/rfkill/rfkill0/state)" != 1 ]; then
+                echo "J2 keyboard service is off" >&2
+                exit 1
+            fi
+            grep -A5 "^N: Name=\"J2 Pebble Keyboard\"" /proc/bus/input/devices |
+                grep -q "^H: Handlers=.*kbd " || {
+                    echo "Keyboard disconnected. Tap the J2 channel and wait a few seconds." >&2
+                    exit 1
+                }'
+        echo "K380s connected to the Linux keyboard driver"
+        ;;
+    wifi|wifi-idle)
+        ip=$(./ssh-j2 usb 'ip -o -4 addr show dev wlan0' | awk 'NR == 1 {split($4,a,"/"); print a[1]}')
+        if [ -z "$ip" ]; then
+            echo "No Wi-Fi IPv4 address yet" >&2
+            exit 1
+        fi
+        if [ "$1" = wifi-idle ]; then
+            echo "Waiting 45 seconds before opening a fresh wireless SSH session"
+            sleep 45
+        fi
+        ./ssh-j2 "$ip" 'set -- $SSH_CONNECTION
+            test "$(id -u)" = 0 && test "$(hostname)" = "$(cat /etc/hostname 2>/dev/null || echo j2lte)" &&
+            ip route get "$1" | grep -q " dev wlan0 "'
+        echo "Wi-Fi SSH works. Connect with ./ssh-j2 $ip"
+        ;;
+    *) echo "usage: $0 usb|nura|storage|persistence|keyboard|radio|wifi|wifi-idle" >&2; exit 2 ;;
+esac

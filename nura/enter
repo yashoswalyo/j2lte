@@ -1,0 +1,42 @@
+# PID 1 loads the private J2 configuration from the boot ramdisk into tmpfs.
+# The root image has no Wi-Fi password, PIN hash, host key or Bluetooth keys.
+nura_keys() (
+    umask 077
+    cd /newroot/run || exit 1
+    mkdir j2-private || exit 1
+    cp /etc/dropbear_host_key /etc/wpa_supplicant.conf j2-private/ || exit 1
+    cp -a /etc/j2-bt j2-private/ || exit 1
+    awk -F: 'NR==FNR{if ($1=="root") pw=$2; next} $1=="root"{if(length(pw)<30)exit 1; $2=pw} {print}' OFS=: /etc/shadow /newroot/etc/j2-shadow.template >j2-private/shadow || exit 1
+    grep -q '^root:\$6\$' j2-private/shadow
+)
+
+nura_enter() {
+    mkdir -p /newroot || return 1
+    mount -t ext4 -o noatime "$1" /newroot || return 1
+    if ! grep -qx 'ID="nura"' /newroot/usr/lib/os-release ||
+       ! grep -qx j2-nura-v1 /newroot/etc/j2-image ||
+       [ ! -x /newroot/sbin/init ] || [ ! -x /newroot/etc/j2-start ] ||
+       [ ! -x /newroot/sbin/j2-console ] || [ ! -c /dev/console ] ||
+       [ -L /newroot/run ] || [ ! -d /newroot/run ] ||
+       ! mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /newroot/run; then
+        umount /newroot
+        return 1
+    fi
+    if ! nura_keys; then
+        umount /newroot/run
+        umount /newroot
+        return 1
+    fi
+    for point in sys proc dev; do
+        if ! mount -o move "/$point" "/newroot/$point"; then
+            for moved in proc sys; do
+                mount -o move "/newroot/$moved" "/$moved" 2>/dev/null || :
+            done
+            umount /newroot/run
+            umount /newroot
+            return 1
+        fi
+    done
+    echo "Starting Nura"
+    exec /sbin/switch_root /newroot /sbin/init
+}

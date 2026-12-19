@@ -1,0 +1,33 @@
+#!/bin/busybox sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s /bin
+trap 'sync; poweroff -f' EXIT
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+for m in virtio_mmio virtio_blk crc16 jbd2 mbcache ext4; do insmod "/$m.ko"; done
+test -b /dev/vda || { echo 'Missing guest disk'; exit 1; }
+mount -t ext4 /dev/vda /mnt
+mkdir -p /mnt/etc/apk/keys /mnt/proc /mnt/dev /mnt/sys /mnt/run
+cp /etc/apk/keys/* /mnt/etc/apk/keys/
+mount --bind /proc /mnt/proc
+mount --bind /sys /mnt/sys
+mount --bind /dev /mnt/dev
+printf '%s\n' /repo/nura /repo/main /repo/community >/mnt/etc/apk/repositories
+/apk.static --no-network --no-progress --root /mnt add --initdb $(cat /packages)
+cp /repositories /mnt/etc/apk/repositories
+chroot /mnt /bin/sh -ec '
+cat /etc/os-release | head -5
+apk info -e postmarketos-base postmarketos-base-openrc buffyboard
+buffyboard -V
+ls -ld /bin /sbin /lib /etc/mtab
+ls -l /sbin/init /sbin/getty /bin/login /usr/sbin/dropbear
+'
+if [ -f /configure ]; then /bin/sh /configure; fi
+umount /mnt/proc
+umount /mnt/sys
+umount /mnt/dev
+sync
+umount /mnt
+echo 'NURA COMPLETE'

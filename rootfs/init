@@ -1,0 +1,13 @@
+#!/bin/sh
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev || {
+    mount -t tmpfs tmpfs /dev
+    mdev -s
+}
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=620,gid=5 devpts /dev/pts
+ln -sf /proc/self/fd /dev/fd
+ln -sf /proc/mounts /etc/mtab
+exec /sbin/init

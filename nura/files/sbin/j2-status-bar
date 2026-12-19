@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+flag=/var/lib/j2-status-hidden
+case "$#:${1-}" in
+    0:) if [ -f "$flag" ]; then echo off; else echo on; fi ;;
+    1:on) rm -f "$flag" ;;
+    1:off) [ -f "$flag" ] || touch "$flag" ;;
+    *) echo "usage: j2-status-bar [on|off]" >&2; exit 2 ;;
+esac

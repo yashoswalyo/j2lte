@@ -1,0 +1,57 @@
+#!/bin/sh
+# BusyBox init starts only the services needed for the J2. Use the
+# NetworkManager default-runlevel link as the administrator's boot choice.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+if pidof NetworkManager >/dev/null; then
+    exit 0
+fi
+if pidof udhcpc >/dev/null || wpa_cli -p /run/wpa_supplicant -i wlan0 ping 2>/dev/null |
+    grep -qx PONG; then
+    echo "Standalone Wi-Fi is already active. Enable NetworkManager for the next boot." >&2
+    exit 1
+fi
+
+# The Broadcom SDIO interface appears only after Samsung's deferred init.
+if [ ! -d /sys/class/net/wlan0 ] && [ -r /proc/deferred_initcalls ]; then
+    cat /proc/deferred_initcalls >/dev/null
+fi
+for i in $(seq 1 30); do
+    [ -r /sys/class/net/wlan0/ifindex ] && break
+    sleep 1
+done
+index=$(cat /sys/class/net/wlan0/ifindex)
+umask 022
+mkdir -p /run/udev/data /run/dbus
+# This port runs without a udev daemon. NetworkManager otherwise reports
+# "link is not initialized by udev" and refuses to manage wlan0.
+if [ ! -e "/run/udev/data/n$index" ]; then
+    printf 'I:1\nE:ID_NET_MANAGED_BY=org.freedesktop.NetworkManager\n' >"/run/udev/data/n$index"
+fi
+
+dbus-uuidgen --ensure=/etc/machine-id
+if [ ! -S /run/dbus/system_bus_socket ]; then
+    dbus-daemon --system --fork --nopidfile
+fi
+# Let the packaged D-Bus service own the supplicant. It does not claim
+# any interface until NetworkManager asks for it.
+dbus-send --system --print-reply --reply-timeout=10000 --dest=org.freedesktop.DBus \
+    / org.freedesktop.DBus.StartServiceByName string:fi.w1.wpa_supplicant1 uint32:0 >/dev/null
+ip link set wlan0 up
+umask 077
+nohup setsid /usr/sbin/NetworkManager --no-daemon </dev/null >/run/j2-networkmanager.log 2>&1 &
+manager=$!
+for i in $(seq 1 10); do
+    sleep 1
+    kill -0 "$manager" 2>/dev/null || exit 1
+    if dbus-send --system --print-reply --reply-timeout=1000 --dest=org.freedesktop.DBus \
+        / org.freedesktop.DBus.NameHasOwner string:org.freedesktop.NetworkManager |
+        grep -q 'boolean true'; then
+        echo "NetworkManager ready"
+        exit 0
+    fi
+done
+echo "NetworkManager did not register on the system bus" >&2
+kill -TERM "$manager" 2>/dev/null || :
+exit 1

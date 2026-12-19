@@ -1,0 +1,64 @@
+#!/bin/sh
+# The original BOOT supplies defaults in /run. Only replace the factory
+# links. Never overwrite an installed setting, even if it has been deleted,
+# disabled, or deliberately emptied by the administrator.
+set -eu
+umask 077
+seed=/run/j2-private
+[ -d "$seed" ] || exit 0
+[ "$(id -u)" = 0 ]
+[ ! -L "$seed" ]
+[ "$(stat -c %u:%a "$seed")" = 0:700 ]
+[ "$(stat -c %d /etc)" = "$(stat -c %d /)" ]
+[ "$(stat -c %d /var/lib)" = "$(stat -c %d /)" ]
+[ "$(stat -c %d /)" != "$(stat -c %d "$seed")" ]
+factory_link() {
+    [ -L "/etc/$1" ] && [ "$(readlink "/etc/$1")" = "$seed/$1" ]
+}
+
+# Build files on the same filesystem as their targets for atomic renames.
+stage=
+cleanup() {
+    if [ -n "$stage" ]; then rm -rf "$stage"; fi
+}
+trap cleanup EXIT
+for name in shadow dropbear_host_key wpa_supplicant.conf j2-bt; do
+    factory_link "$name" || continue
+    [ -n "$stage" ] || stage=$(mktemp -d /etc/.j2-persist.XXXXXX)
+    src=$seed/$name
+    [ ! -L "$src" ]
+    if [ "$name" = j2-bt ]; then
+        [ -d "$src" ]
+        dest=/var/lib/j2-bt
+        [ ! -L "$dest" ]
+        if [ ! -e "$dest" ]; then
+            # Include controller firmware and the complete existing bond store.
+            [ -z "$(find "$src" ! -type d ! -type f -print)" ]
+            cp -a "$src" "$stage/bt"
+            chmod 700 "$stage/bt"
+            chmod 600 "$stage/bt"/*
+            mv -T "$stage/bt" "$dest"
+        fi
+        [ -d "$dest" ] && [ "$(stat -c %u:%a "$dest")" = 0:700 ] || exit 1
+        for file in "$src"/*; do cmp -s "$file" "$dest/${file##*/}"; done
+        ln -s "$dest" "$stage/$name"
+    else
+        [ -f "$src" ] && [ -s "$src" ] || exit 1
+        cp "$src" "$stage/$name"
+        chmod 600 "$stage/$name"
+        cmp -s "$src" "$stage/$name"
+        if [ "$name" = wpa_supplicant.conf ] &&
+           ! grep -q '^[[:space:]]*update_config=' "$src"; then
+            # Allow a root wpa_cli save_config to commit profile changes.
+            printf '\nupdate_config=1\n' >>"$stage/$name"
+        fi
+    fi
+done
+[ -n "$stage" ] || exit 0
+sync
+for name in shadow dropbear_host_key wpa_supplicant.conf j2-bt; do
+    [ -e "$stage/$name" ] || continue
+    factory_link "$name" || exit 1
+    mv -Tf "$stage/$name" "/etc/$name"
+done
+sync

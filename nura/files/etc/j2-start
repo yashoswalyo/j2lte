@@ -1,0 +1,48 @@
+#!/bin/sh
+# Use Nura's BusyBox init with the J2 drivers and a dedicated console.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+hostname -F /etc/hostname || hostname j2lte
+ip link set lo up
+grep -q ' /run tmpfs ' /proc/mounts || mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /run
+# Keep PID files and sockets in tmpfs. /tmp is on the persistent root.
+mkdir -p /tmp
+chmod 1777 /tmp
+mount -o bind /tmp /tmp && mount -o remount,bind,nosuid,nodev /tmp
+mkdir -p /run/lock /run/sshd
+syslogd -C128
+if ! /sbin/j2-persist; then
+    echo "J2 settings migration incomplete" >/run/j2-persist.error
+    logger -t j2-start "Could not migrate all J2 settings"
+fi
+if [ -b /dev/mapper/j2-root ]; then
+    /sbin/j2-cache >/run/apk-cache.log 2>&1 || echo "Using root filesystem cache" >>/run/apk-cache.log
+fi
+# The J2's RTC can come up in 2015. Keep a floor for TLS until NTP succeeds.
+floor=$(cat /etc/j2-clock)
+if [ "$(date +%s)" -lt "$floor" ]; then date -u -s "@$floor" >/dev/null; fi
+if [ -d /sys/class/android_usb/android0 ]; then
+    /sbin/j2-usb >/run/usb.log 2>&1 &
+fi
+if [ -s /etc/wpa_supplicant.conf ] || [ -e /etc/runlevels/default/networkmanager ]; then
+    (
+        umask 077
+        if [ -e /etc/runlevels/default/networkmanager ] && [ -x /usr/sbin/NetworkManager ]; then
+            /sbin/j2-networkmanager && exit 0
+            # Never let the legacy client compete with an active manager.
+            pidof NetworkManager >/dev/null && exit 1
+            echo "NetworkManager startup failed. Using standalone Wi-Fi."
+        fi
+        [ -s /etc/wpa_supplicant.conf ] && exec /sbin/j2-wifi
+    ) >/run/wifi.log 2>&1 &
+    (
+        until ip route show default | grep -q wlan0; do sleep 3; done
+        exec /usr/sbin/ntpd -n -p 0.pool.ntp.org -p 1.pool.ntp.org
+    ) >/run/time.log 2>&1 &
+fi
+if [ -c /dev/fb0 ]; then
+    /sbin/j2-console >/run/display.log 2>&1 &
+    /sbin/j2-touch >/run/buffy.log 2>&1 &
+fi
+if [ -f /var/lib/j2-bt-enabled ]; then
+    /sbin/bt-on >/run/j2-bt-start.log 2>&1
+fi

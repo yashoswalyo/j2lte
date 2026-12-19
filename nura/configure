@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+cd /mnt
+cp -a /custom/. .
+# The host's private build umask also affects cpio-created directories and
+# Clang outputs. The ADB shell needs to traverse /usr to use normal commands.
+chmod 755 usr usr/lib usr/share usr/share/licenses usr/share/licenses/j2-keyboard \
+    system system/etc system/etc/wifi sbin/j2-buttons sbin/j2-console usr/lib/j2-input.so
+chmod 755 usr/lib/j2 usr/lib/j2/buffyboard
+chmod 644 etc/j2-clock etc/font-6x12 usr/lib/j2/buffyboard.sha256
+mkdir -p home/shell system/bin
+chown 2000:2000 home/shell
+chmod 700 root root/.ssh
+if [ -d etc/j2-bt ]; then chmod 700 etc/j2-bt; fi
+ln -sf /bin/sh system/bin/sh
+ln -sf /bin/sh sbin/sh
+ln -sf /usr/share/zoneinfo/Asia/Kolkata etc/localtime
+echo 'j2lte' >etc/hostname
+echo '127.0.1.1 j2lte' >>etc/hosts
+echo 'shell:x:2000:2000:USB shell:/home/shell:/bin/sh' >>etc/passwd
+echo 'shell:x:2000:' >>etc/group
+echo 'inet:x:3003:root,shell' >>etc/group
+umask 077
+if [ -f /console-shadow ]; then
+    awk -F: 'NR==FNR{if ($1=="root") pw=$2; next} $1=="root"{if(length(pw)<30)exit 1; $2=pw; $3=int(systime()/86400)} {print}' OFS=: /console-shadow etc/shadow >etc/shadow.new
+    mv etc/shadow.new etc/shadow
+    grep -q '^root:\$6\$' etc/shadow
+    test -s etc/j2-bt/peer
+    test -s etc/wpa_supplicant.conf
+else
+    # Seed only on first boot. Keep the unbooted build free of private data.
+    awk -F: '$1=="root"{$2="!"} {print}' OFS=: etc/shadow >etc/j2-shadow.template
+    rm -f etc/shadow
+    for name in shadow dropbear_host_key wpa_supplicant.conf j2-bt; do
+        test ! -e "etc/$name"
+        ln -s "/run/j2-private/$name" "etc/$name"
+    done
+    echo j2-nura-v1 >etc/j2-image
+fi
+test -x sbin/adbd
+test -x sbin/j2-buttons
+test -x sbin/j2-console
+test -x sbin/j2-persist
+test -x sbin/j2-touch
+test -x usr/bin/buffyboard
+test -x usr/sbin/dropbear
+test -x bin/busybox-extras
+test -x sbin/wpa_supplicant
+test -x usr/sbin/iw
+test -s root/.ssh/authorized_keys
+chroot /mnt /bin/sh -c 'LD_PRELOAD=/usr/lib/j2-input.so /usr/bin/buffyboard -V'

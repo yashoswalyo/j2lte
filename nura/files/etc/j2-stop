@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$(date +%s)" -gt "$(cat /etc/j2-clock)" ]; then
+    date +%s >/etc/j2-clock.new && mv /etc/j2-clock.new /etc/j2-clock
+fi
+sync

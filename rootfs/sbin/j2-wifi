@@ -1,0 +1,16 @@
+#!/bin/sh
+# Samsung defers the Broadcom driver's initcall until userspace reads this.
+if [ -r /proc/deferred_initcalls ] && [ ! -d /sys/class/net/wlan0 ]; then
+    cat /proc/deferred_initcalls >/dev/null
+fi
+until [ -e /sys/class/net/wlan0 ]; do
+    sleep 2
+done
+while true; do
+    # Wait for the event listener before the first association.
+    if ip link set wlan0 up && wpa_supplicant -B -W -i wlan0 -D nl80211,wext -c /etc/wpa_supplicant.conf; then
+        wpa_cli -p /run/wpa_supplicant -r -i wlan0 -a /sbin/j2-wifi-connected &
+        exec udhcpc -f -i wlan0 -s /usr/share/udhcpc/default.script -A 10
+    fi
+    sleep 10
+done

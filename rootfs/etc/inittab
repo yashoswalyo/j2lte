@@ -1,0 +1,4 @@
+::sysinit:/etc/rcS
+::respawn:/usr/sbin/dropbear -F -E -s -r /etc/dropbear_host_key
+tty1::respawn:/sbin/getty -L 115200 tty1 linux
+::shutdown:/bin/sync

@@ -1,0 +1,5 @@
+::sysinit:/etc/j2-start
+::respawn:/usr/sbin/dropbear -F -E -s -r /etc/dropbear_host_key
+::respawn:/sbin/j2-buttons
+tty1::respawn:/sbin/getty -L 115200 tty1 linux
+::shutdown:/etc/j2-stop

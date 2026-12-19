@@ -1,0 +1,19 @@
+#!/bin/sh
+hostname j2lte
+ip link set lo up
+chown 2000:2000 /home/shell
+syslogd
+if [ -c /dev/fb0 ] && [ -c /dev/vcsa1 ]; then
+    /sbin/j2-display >/run/display.log 2>&1 &
+fi
+if [ -d /sys/class/android_usb/android0 ]; then
+    /sbin/j2-usb >/run/usb.log 2>&1 &
+fi
+if [ -s /etc/wpa_supplicant.conf ]; then
+    /sbin/j2-wifi >/run/wifi.log 2>&1 &
+fi
+if [ -s /etc/j2-bt/peer ] && [ -s /etc/j2-bt/bonds.tlv ]; then
+    (umask 077; exec /sbin/j2-bluetooth run >/run/j2-bt.log 2>&1) &
+    echo $! >/run/j2-bt.pid
+fi
+echo "J2 Linux ready"

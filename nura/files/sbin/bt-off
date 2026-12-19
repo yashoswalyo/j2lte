@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+rm -f /var/lib/j2-bt-enabled
+if [ -s /run/j2-bt.pid ]; then
+    pid=$(cat /run/j2-bt.pid)
+    if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = j2-bluetooth ]; then
+        kill -TERM "$pid"
+        sleep 1
+    fi
+    rm -f /run/j2-bt.pid
+fi
+test "$(cat /sys/class/rfkill/rfkill0/state)" = 0 && echo 'Bluetooth off'

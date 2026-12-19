@@ -1,0 +1,22 @@
+#!/bin/sh
+# The Android gadget driver destroys and recreates rndis0 when ADB
+# reconnects. A DHCP server bound to the old ifindex cannot answer.
+index=/sys/class/net/rndis0/ifindex
+while true; do
+    until current=$(cat "$index" 2>/dev/null); do sleep 1; done
+    if ! ip link set rndis0 up ||
+       ! ip addr replace 172.16.42.1/24 dev rndis0; then
+        sleep 2
+        continue
+    fi
+    # This direct cable has one client. The host MAC may change on rebind.
+    : >/run/udhcpd.leases
+    /bin/busybox-extras udhcpd -f /etc/udhcpd.conf &
+    server=$!
+    while [ "$(cat "$index" 2>/dev/null)" = "$current" ] && kill -0 "$server" 2>/dev/null; do
+        sleep 2
+    done
+    kill "$server" 2>/dev/null
+    wait "$server" 2>/dev/null
+    sleep 1
+done

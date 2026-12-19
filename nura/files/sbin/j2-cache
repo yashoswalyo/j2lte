@@ -1,0 +1,40 @@
+#!/bin/sh
+# Samsung recovery can erase CACHE. Keep APK's disposable files there and
+# leave /var/cache/apk on the root volume usable if this mount fails.
+set -eu
+part=mmcblk0p21
+dir=/sys/class/block/$part
+[ -b /dev/mapper/j2-root ]
+[ -b "/dev/$part" ]
+grep -qx PARTNAME=CACHE "$dir/uevent"
+[ "$(cat "$dir/start")" = 5062656 ]
+[ "$(cat "$dir/size")" = 409600 ]
+[ -z "$(ls -A "$dir/holders")" ]
+if grep -q " $(cat "$dir/dev") " /proc/self/mountinfo; then exit 1; fi
+target=/var/cache/apk
+[ ! -L "$target" ]
+mkdir -p "$target"
+mkdir -m 700 -p /run/j2-cache
+fs=/run/j2-cache/fs
+mkdir -p "$fs"
+mount -t ext4 -o noatime,nosuid,nodev,noexec,errors=remount-ro "/dev/$part" "$fs"
+trap 'umount "$fs" || :' EXIT
+store=$fs/nura-apk
+[ ! -L "$store" ]
+if [ ! -e "$store" ]; then
+    mkdir -m 755 "$store"
+    for index in "$target"/APKINDEX.*.tar.gz; do
+        [ -f "$index" ] || continue
+        cp "$index" "$store/"
+    done
+fi
+[ -d "$store" ] && [ "$(stat -c %u "$store")" = 0 ] || exit 1
+[ -w "$store" ]
+mount -o bind "$store" "$target"
+trap - EXIT
+# apk-tools 3 uses /var/cache/apk for indexes only unless /etc/apk/cache
+# exists. Preserve an explicit administrator override.
+if [ ! -e /etc/apk/cache ] && [ ! -L /etc/apk/cache ]; then
+    ln -s "$target" /etc/apk/cache
+fi
+echo "APK cache on Samsung CACHE"

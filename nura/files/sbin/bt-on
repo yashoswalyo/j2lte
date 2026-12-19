@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+umask 077
+if pidof j2-keyboard >/dev/null || pidof j2-bluetooth >/dev/null; then
+    touch /var/lib/j2-bt-enabled
+    echo 'Bluetooth service already started'
+    exit 0
+fi
+test -s /etc/j2-bt/peer
+test -s /etc/j2-bt/bonds.tlv
+nohup setsid /sbin/j2-bluetooth run </dev/null >/run/j2-bt.log 2>&1 &
+echo $! >/run/j2-bt.pid
+[ -f /var/lib/j2-bt-enabled ] || touch /var/lib/j2-bt-enabled
+echo 'Tap the paired Easy-Switch key on the K380s. Status in /run/j2-bt.log'

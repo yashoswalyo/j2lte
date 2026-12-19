@@ -1,0 +1,5 @@
+#!/bin/sh
+# Broadcom firmware re-enables power saving after association.
+if [ "$1" = wlan0 ] && [ "$2" = up ]; then
+    exec /sbin/j2-wifi-connected wlan0 CONNECTED
+fi

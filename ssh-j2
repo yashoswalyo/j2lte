@@ -1,0 +1,28 @@
+#!/bin/sh
+# Connect to the Linux recovery with this build's pinned SSH host key.
+set -eu
+cd -- "$(dirname -- "$0")"
+device=j2lte-linux
+host=${1:-usb}
+if [ "$#" -gt 0 ]; then shift; fi
+
+connect() {
+    ssh -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes \
+        -o HostKeyAlias=j2lte -o UserKnownHostsFile=local/known_hosts \
+        -o StrictHostKeyChecking=yes -o ConnectTimeout=5 \
+        -i local/id_ed25519 -p "$port" "root@$host" "$@"
+}
+
+case "$host" in
+    usb)
+        host=127.0.0.1
+        port=$(adb -s "$device" forward tcp:0 tcp:22)
+        trap 'adb -s "$device" forward --remove "tcp:$port" >/dev/null 2>&1 || :' EXIT
+        ;;
+    *[!0-9.]*|'')
+        echo "usage: $0 [usb|PHONE_IP] [command ...]" >&2
+        exit 2
+        ;;
+    *) port=22 ;;
+esac
+connect "$@"

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Resize the real VT so full-screen applications also get SIGWINCH.
+set -eu
+compact=/var/lib/j2-console-compact
+hidden=/var/lib/j2-keyboard-hidden
+mode=normal
+if [ -f "$compact" ]; then mode=compact; fi
+
+usage() {
+    echo "usage: j2-console-mode [normal|compact]" >&2
+    exit 2
+}
+[ "$#" -le 1 ] || usage
+case "${1-}" in
+    '') echo "$mode"; exit 0 ;;
+    normal|compact) mode=$1 ;;
+    --apply) ;;
+    *) usage ;;
+esac
+
+if [ "$mode" = compact ] && [ ! -s /etc/font-6x12 ]; then
+    echo "Compact console font unavailable" >&2
+    [ "$1" = --apply ] || exit 1
+    mode=normal
+fi
+if [ "$mode" = compact ]; then
+    cols=80
+    if [ -f "$hidden" ]; then rows=74; else rows=48; fi
+else
+    cols=64
+    if [ -f "$hidden" ]; then rows=56; else rows=36; fi
+fi
+stty rows "$rows" cols "$cols" </dev/tty1
+case "$1" in
+    compact) [ -f "$compact" ] || touch "$compact" ;;
+    normal) rm -f "$compact" ;;
+esac

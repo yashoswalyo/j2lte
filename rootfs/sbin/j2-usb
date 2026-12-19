@@ -1,0 +1,48 @@
+#!/bin/sh
+set -e
+cd /sys/class/android_usb/android0
+echo 0 >enable
+echo 04e8 >idVendor
+echo J2Linux >iProduct
+echo j2lte-linux >iSerial
+# Match the SM-J200G USB descriptors in the stock init scripts.
+echo Samsung >f_rndis/manufacturer
+echo 04e8 >f_rndis/vendorID
+echo 1 >f_rndis/wceis
+
+# This kernel holds the entire gadget disconnected until adbd opens its device.
+# Keep RNDIS independent if the recovery daemon fails to start.
+start_adb() {
+    test -c /dev/android_adb || return 1
+    cp /etc/adb.properties /dev/__properties__ || return 1
+    chmod 0444 /dev/__properties__ || return 1
+    chown 2000:2000 /dev/android_adb || return 1
+    chmod 0600 /dev/android_adb || return 1
+    echo 6864 >idProduct || return 1
+    echo rndis,adb >functions || return 1
+    echo 224 >bDeviceClass || return 1
+    echo 1 >enable || return 1
+    HOME=/home/shell /sbin/adbd &
+    adb_pid=$!
+    for i in 1 2 3 4 5; do
+        sleep 1
+        kill -0 "$adb_pid" || return 1
+        [ -e /sys/class/net/rndis0 ] && return 0
+    done
+    kill "$adb_pid" || true
+    return 1
+}
+
+start_rndis() {
+    echo 0 >enable
+    echo 6863 >idProduct
+    echo rndis >functions
+    echo 224 >bDeviceClass
+    echo 1 >enable
+}
+
+/sbin/j2-rndis &
+if start_adb; then
+    wait "$adb_pid" || true
+fi
+start_rndis

@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+# Set the VT size even if the touch controller is slow to appear.
+/sbin/j2-console-mode --apply
+ready=
+# Supply libinput with the Samsung touchscreen's udev classification.
+# A running udev daemon would also manage unrelated Android devices.
+mkdir -p /run/udev/data
+for pass in $(seq 1 15); do
+    for event in /sys/class/input/event*; do
+        [ "$(cat "$event/device/name" 2>/dev/null)" = sec_touchscreen ] || continue
+        node=$(cat "$event/dev")
+        [ -c "/dev/input/${event##*/}" ] && [ -c /dev/uinput ] || continue
+        printf 'I:1\nE:ID_INPUT=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:ID_BUS=i2c\nG:seat\n' >"/run/udev/data/c$node"
+        ready=1
+        break 2
+    done
+    sleep 1
+done
+if [ -z "$ready" ]; then
+    echo 'J2 touchscreen or uinput unavailable' >&2
+    exit 1
+fi
+
+# Keep a single reader for Recents. Stop Buffyboard when hidden so touches
+# cannot be queued and replayed when the keyboard returns.
+fifo=/run/j2-touch-toggle
+[ -p "$fifo" ] || mkfifo -m 600 "$fifo"
+exec 3<>"$fifo"
+board=
+stop_board() {
+    if [ -n "$board" ]; then
+        kill -TERM "$board" 2>/dev/null || :
+        wait "$board" 2>/dev/null || :
+        board=
+    fi
+}
+trap 'exit 0' INT TERM
+trap 'stop_board' EXIT
+hidden=/var/lib/j2-keyboard-hidden
+keyboard=/usr/bin/buffyboard
+if [ -x /usr/lib/j2/buffyboard ] &&
+   sha256sum -c /usr/lib/j2/buffyboard.sha256 >/dev/null 2>&1; then
+    keyboard=/usr/lib/j2/buffyboard
+fi
+while :; do
+    if [ -f "$hidden" ]; then
+        read -r command <&3
+        rm -f "$hidden"
+        /sbin/j2-console-mode --apply
+    fi
+    env LD_PRELOAD=/usr/lib/j2-input.so "$keyboard" -d 235 -g 540x960 -r 0 3>&- &
+    board=$!
+    read -r command <&3
+    stop_board
+    touch "$hidden"
+    /sbin/j2-console-mode --apply
+done

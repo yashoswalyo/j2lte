@@ -1,0 +1,56 @@
+# Only for the J200G layout. The first extent holds the original Nura
+# superblock. Never mount that partition by itself after expansion.
+j2_part() {
+    local dir="/sys/class/block/$1"
+    [ -b "/dev/$1" ] &&
+        grep -qx "DEVNAME=$1" "$dir/uevent" &&
+        grep -qx "PARTNAME=$2" "$dir/uevent" &&
+        [ "$(cat "$dir/start")" = "$3" ] &&
+        [ "$(cat "$dir/size")" = "$4" ] &&
+        [ "$(cat "$dir/ro")" = 0 ] &&
+        [ -z "$(ls -A "$dir/holders")" ] &&
+        ! grep -q " $(cat "$dir/dev") " /proc/self/mountinfo
+}
+
+j2_extents() {
+    j2_part mmcblk0p20 SYSTEM 344064 4718592 &&
+        j2_part mmcblk0p23 USERDATA 5554176 9707520
+}
+
+j2_blocks() {
+    # ext4 s_blocks_count_lo, on a little-endian system without 64bit.
+    hexdump -s 1028 -n 4 -e '1/4 "%u"' "$1"
+}
+
+j2_map() {
+    j2_extents || return 1
+    local first second
+    first=$(cat /sys/class/block/mmcblk0p20/dev) || return 1
+    second=$(cat /sys/class/block/mmcblk0p23/dev) || return 1
+    mkdir -p /dev/mapper || return 1
+    dmsetup --noudevsync --noudevrules create j2-root --table "0 4718592 linear $first 0
+4718592 9707520 linear $second 0" || return 1
+    [ -b /dev/mapper/j2-root ] &&
+        [ "$(blockdev --getsz /dev/mapper/j2-root)" = 14426112 ] &&
+        [ "$(dmsetup table j2-root)" = "0 4718592 linear $first 0
+4718592 9707520 linear $second 0" ]
+}
+
+j2_combined_boot() {
+    local pass
+    for pass in 1 2 3 4 5; do
+        [ -b /dev/mmcblk0p23 ] && [ -c /dev/mapper/control ] && break
+        sleep 1
+    done
+    # An unexpanded or unexpected volume goes to RAM maintenance. There
+    # is no automatic migration, repair, format or direct SYSTEM fallback.
+    j2_extents || return 1
+    [ "$(j2_blocks /dev/mmcblk0p20)" = 1803264 ] || return 1
+    [ "$(hexdump -s 1080 -n 2 -e '1/2 "%x"' /dev/mmcblk0p20)" = ef53 ] || return 1
+    [ "$(hexdump -s 1144 -n 7 -e '7/1 "%c"' /dev/mmcblk0p20)" = j2-nura ] || return 1
+    if j2_map; then
+        nura_enter /dev/mapper/j2-root
+    fi
+    dmsetup --noudevsync --noudevrules remove j2-root 2>/dev/null || :
+    return 1
+}
